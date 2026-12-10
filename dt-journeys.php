@@ -292,7 +292,6 @@ class Dt_Journeys {
                     'no_journeys_desc' => __( 'Build one from scratch or import a starter preset (Seeker Path, T4T, Zúme...)', 'disciple_tools' ),
                     'delete_journey' => __( 'Delete Journey', 'disciple_tools' ),
                     'no_preset_journeys' => __( 'No preset journeys available.', 'disciple_tools' ),
-                    'delete_journey' => __( 'Delete Journey?', 'disciple_tools' ),
                     'delete_confirmation' => __( 'Are you sure you want to delete this journey? All of its stages will also be deleted.', 'disciple_tools' ),
                     'confirm' => __( 'Confirm', 'disciple_tools' ),
                     'import' => __( 'Import', 'disciple_tools' ),
