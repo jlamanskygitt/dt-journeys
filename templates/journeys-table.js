@@ -498,7 +498,7 @@ export class JourneysTable extends LitElement {
 
                               if (field.name === 'Stages') {
                                 let count = parseInt(cellContent) || 0;
-                                const template = count === 1 ? this.translations.stage : this.translations.stages;
+                                const template = count === 1 ? this.translations.stage_count : this.translations.stages_count;
                                 cellContent = (template || '').replace('%s', count);
                               }
 
