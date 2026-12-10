@@ -15,7 +15,6 @@ export class JourneysTable extends LitElement {
     expanded_list: { type: Object, state: true },
     deleting_id: { type: Number, state: true },
     open_menu_id: { type: Number, state: true },
-    open_filter: { type: Boolean, state: true },
     draft_sort: { type: String, state: true },
     draft_filter: { type: Object, state: true },
   };
@@ -31,7 +30,6 @@ export class JourneysTable extends LitElement {
     this.searchTimeout = null;
     this.deleting_id = null;
     this.open_menu_id = null;
-    this.open_filter = false;
     this.draft_filter = {};
     this.draft_sort = '';
     // Grabs the translations we localized in the PHP file
@@ -46,14 +44,9 @@ export class JourneysTable extends LitElement {
 
     this.getJourneys();
 
-    document.addEventListener('click', (e) => {
-      if (this.open_menu_id) {
-        this.open_menu_id = null;
-      }
-    });
     window.addEventListener('resize', (e) => {
-      this.open_menu_id = null;
-      this.open_filter = false;
+      this.shadowRoot?.querySelector('#filter-sheet')?.dispatchEvent(new Event('close'));
+      this.shadowRoot?.querySelector('#actions-sheet')?.dispatchEvent(new Event('close'));
     })
   }
 
@@ -101,18 +94,18 @@ export class JourneysTable extends LitElement {
     if (e.inputType === 'insertText') {
       this.searchTimeout = setTimeout(() => {
         this.search = this.shadowRoot.querySelector('#search-journeys').value;
-        this.getJourneys(this.search, this.sort);
+        this.getJourneys(this.search, this.sort, this.search_filter);
       }, 600);
     } else {
         this.search = this.shadowRoot.querySelector('#search-journeys').value;
-        this.getJourneys(this.search, this.sort);
+        this.getJourneys(this.search, this.sort, this.search_filter);
     }
   }
 
   clear_search() {
     this.search = '';
     this.shadowRoot.querySelector('#search-journeys').value = '';
-    this.getJourneys(this.search, this.sort);
+    this.getJourneys(this.search, this.sort, this.search_filter);
   }
 
   sort_column(e) {
@@ -121,7 +114,7 @@ export class JourneysTable extends LitElement {
     if (this.sort === sort) {
       sort = sort.includes('-') ? sort.replace('-', '') : '-' + sort;
     }
-    this.getJourneys(this.search, sort);
+    this.getJourneys(this.search, sort, this.search_filter);
 
     this.shadowRoot
       .querySelectorAll('.grid-th')
@@ -177,7 +170,7 @@ export class JourneysTable extends LitElement {
         'Content-Type': 'application/json',
         'X-WP-Nonce': window.wpApiShare.nonce,
       },
-    }).then((res) => res.json()).then(() => this.getJourneys(this.search, this.sort));
+    }).then((res) => res.json()).then(() => this.getJourneys(this.search, this.sort, this.search_filter));
   }
 
   deleteJourney(e, journey_id) {
@@ -242,6 +235,7 @@ export class JourneysTable extends LitElement {
   clearDraftFilters() {
     this.draft_sort = '';
     this.draft_filter = {};
+    this.applyMobileFilters();
   }
 
   removeFilter(column, valueToRemove) {
@@ -279,7 +273,7 @@ export class JourneysTable extends LitElement {
       });
 
       if (response.ok) {
-        await this.getJourneys(this.search, this.sort);
+        await this.getJourneys(this.search, this.sort, this.search_filter);
       } else {
         const errorData = await response.json();
         console.error('Delete Journey failed:', errorData);
@@ -370,8 +364,8 @@ export class JourneysTable extends LitElement {
           : html`
         <div class="filter-inputs">
           <dt-text id="search-journeys" type="search" placeholder="${this.translations.search}" @input="${e => this.search_text(e)}"></dt-text>
-          <dt-multi-select class="mobile-hide" .value="${this.search_filter.journey_category || []}" placeholder="Category" id="category-filter" @change="${(e) => this.filter_column('journey_category', e.detail.newValue, e)}" options="${JSON.stringify(this.category_options)}"></dt-multi-select>
-          <dt-multi-select class="mobile-hide" .value="${this.search_filter.journey_roles || []}" placeholder="Roles" id="role-filter" @change="${(e) => this.filter_column('journey_roles', e.detail.newValue, e)}" options="${JSON.stringify(this.role_options)}"></dt-multi-select>
+          <dt-multi-select class="mobile-hide" .value="${this.search_filter.journey_category || []}" placeholder="${this.translations.category}" id="category-filter" @change="${(e) => this.filter_column('journey_category', e.detail.newValue, e)}" options="${JSON.stringify(this.category_options)}"></dt-multi-select>
+          <dt-multi-select class="mobile-hide" .value="${this.search_filter.journey_roles || []}" placeholder="${this.translations.roles}" id="role-filter" @change="${(e) => this.filter_column('journey_roles', e.detail.newValue, e)}" options="${JSON.stringify(this.role_options)}"></dt-multi-select>
           <button class="mobile-only button filter-button" @click="${this.openFilterSheet}">
           <dt-icon icon="mdi:filter"></dt-icon>
             ${this.translations.active_filters || 'Filters'} ${activeFilterCount > 0 ? html`<span class="filter-badge">${activeFilterCount}</span>` : ''}
@@ -438,7 +432,6 @@ export class JourneysTable extends LitElement {
                               let cellContent = '';
 
                               const hasCategory = Array.isArray(journey.journey_category) && journey.journey_category.length > 0;
-                              const hasRoles = Array.isArray(journey.journey_roles) && journey.journey_roles.length > 0;
 
                               if (field.type === 'date') {
                                 let lastModified = value.timestamp;
@@ -505,7 +498,8 @@ export class JourneysTable extends LitElement {
 
                               if (field.name === 'Stages') {
                                 let count = parseInt(cellContent) || 0;
-                                cellContent = count === 1 ? '1 stage' : `${count} stages`;
+                                const template = count === 1 ? this.translations.stage : this.translations.stages;
+                                cellContent = (template || '').replace('%s', count);
                               }
 
                               let isEmpty = (value === undefined || value === null || value === '') || (Array.isArray(value) && value.length === 0);
@@ -518,7 +512,7 @@ export class JourneysTable extends LitElement {
                                 mobilePrefix = html`<span class="mobile-only">· </span>`;
                               } else if (key === 'last_modified' && cellContent) {
                                 const updatedLabel = this.translations.updated || 'Updated';
-                                mobilePrefix = html`<span class="mobile-only">${hasRoles ? '· ' : ''}${updatedLabel} </span>`;
+                                mobilePrefix = html`<span class="mobile-only">${updatedLabel} </span>`;
                               }
 
                               return html`
@@ -529,7 +523,7 @@ export class JourneysTable extends LitElement {
                               `;
                             })
                           }
-                          </div>
+                        </div>
                           <div class="grid-td journey-actions">
                             <button class="icon-btn mobile-only" @click="${(e) => this.openActionsMenu(e, journey.ID)}">
                               <dt-icon icon="mdi:dots-vertical"></dt-icon>
@@ -546,7 +540,7 @@ export class JourneysTable extends LitElement {
               }
           </div>
         </div>
-           <dt-modal
+          <dt-modal
           id="actions-sheet"
           class="actions-sheet"
           bottom
@@ -580,8 +574,9 @@ export class JourneysTable extends LitElement {
                     <dt-icon icon="mdi:content-duplicate"></dt-icon>
                     <span>${this.translations.duplicate || 'Duplicate'}</span>
                   </button>
+                </div>
 
-                  <div class="sheet-danger-zone">
+                <div slot="footer-content" class="sheet-danger-zone">
                     <button
                       class="sheet-item sheet-delete"
                       @click="${(e) => {
@@ -594,7 +589,6 @@ export class JourneysTable extends LitElement {
                       <span>${this.translations.delete_journey || 'Delete Journey?'}</span>
                     </button>
                   </div>
-                </div>
               `
             : ''}
         </dt-modal>
@@ -607,73 +601,79 @@ export class JourneysTable extends LitElement {
           title="${this.translations.filter_title || 'Filter'}"
         >
           <div slot="content" class="sheet-content">
-            <dt-toggle
-              id="sort-direction"
-              label="${this.translations.sort_descending || 'SORT DESCENDING'}"
-              ?checked="${this.draft_sort.startsWith('-')}"
-              @change="${(e) => {
-                const base = this.draft_sort.replace('-', '');
-                this.draft_sort = e.detail.newValue ? '-' + base : base;
-              }}"
-            ></dt-toggle>
-
-            <div>
+            <div class="scrollable-content">
               <div class="filter-group">
-                <div class="filter-title">${this.translations.sort_by || 'SORT BY'}</div>
+                <div class="filter-title">${this.translations.sort_by || 'Sort by'}</div>
                 <ul class="sort-list">
                   ${orderedFields
-                    .filter((key) => ['name', 'last_modified', 'journey_roles'].includes(key))
+                    .filter((key) => ['name', 'last_modified'].includes(key))
                     .map((key) => {
                       const field = window.journeys_table.fields[key];
-                      const isSelected = this.draft_sort.replace('-', '') === key;
+                      const isAscSelected = this.draft_sort === key;
+                      const isDescSelected = this.draft_sort === '-' + key;
+                      const name_or_date = key === 'name' ? 'name' : 'date';
 
                       return html`
                         <li>
                           <button
                             type="button"
-                            class="sort-option ${isSelected ? 'selected' : ''}"
-                            aria-pressed="${isSelected}"
+                            class="sort-option ${isAscSelected ? 'selected' : ''}"
+                            aria-pressed="${isAscSelected}"
                             @click="${() => {
-                              this.draft_sort = this.draft_sort.startsWith('-') ? '-' + key : key;
+                              this.draft_sort = key;
                             }}"
                           >
-                            <span>${field.label || field.name}</span>
-                            ${isSelected ? html`<dt-icon icon="mdi:check"></dt-icon>` : ''}
+                            <span>${field.label || field.name} (${name_or_date === 'name' ? 'A-Z' : this.translations.oldest_first || 'Oldest First'})</span>
+                            ${isAscSelected ? html`<dt-icon icon="mdi:check"></dt-icon>` : ''}
+                          </button>
+                        </li>
+                        <li>
+                          <button
+                            type="button"
+                            class="sort-option ${isDescSelected ? 'selected' : ''}"
+                            aria-pressed="${isDescSelected}"
+                            @click="${() => {
+                              this.draft_sort = '-' + key;
+                            }}"
+                          >
+                            <span>${field.label || field.name} (${name_or_date === 'name' ? 'Z-A' : this.translations.newest_first || 'Newest First'})</span>
+                            ${isDescSelected ? html`<dt-icon icon="mdi:check"></dt-icon>` : ''}
                           </button>
                         </li>
                       `;
                     })}
                 </ul>
               </div>
-            </div>
 
-            <div class="filter-group">
-              <div class="filter-title">${this.translations.category || 'Category'}</div>
-              <dt-multi-select-button-group
-                placeholder="Category"
-                id="mobile-category-filter"
-                .value="${this.draft_filter.journey_category || []}"
-                @change="${(e) => {
-                  this.draft_filter = { ...this.draft_filter, journey_category: e.detail.newValue };
-                }}"
-                options="${JSON.stringify(this.category_options)}"
-              ></dt-multi-select-button-group>
-            </div>
+              <div class="filter-group">
+                <div class="filter-title">${this.translations.category || 'Category'}</div>
+                <dt-multi-select-button-group
+                  placeholder="${this.translations.category || 'Category'}"
+                  id="mobile-category-filter"
+                  .value="${this.draft_filter.journey_category || []}"
+                  @change="${(e) => {
+                    this.draft_filter = { ...this.draft_filter, journey_category: e.detail.newValue };
+                  }}"
+                  options="${JSON.stringify(this.category_options)}"
+                ></dt-multi-select-button-group>
+              </div>
 
-            <div class="filter-group">
-              <div class="filter-title">${this.translations.roles || 'Roles'}</div>
-              <dt-multi-select-button-group
-                placeholder="Roles"
-                id="mobile-role-filter"
-                .value="${this.draft_filter.journey_roles || []}"
-                @change="${(e) => {
-                  this.draft_filter = { ...this.draft_filter, journey_roles: e.detail.newValue };
-                }}"
-                options="${JSON.stringify(this.role_options)}"
-              ></dt-multi-select-button-group>
+              <div class="filter-group">
+                <div class="filter-title">${this.translations.roles || 'Roles'}</div>
+                <dt-multi-select-button-group
+                  placeholder="${this.translations.roles || 'Roles'}"
+                  id="mobile-role-filter"
+                  .value="${this.draft_filter.journey_roles || []}"
+                  @change="${(e) => {
+                    this.draft_filter = { ...this.draft_filter, journey_roles: e.detail.newValue };
+                  }}"
+                  options="${JSON.stringify(this.role_options)}"
+                ></dt-multi-select-button-group>
+              </div>
             </div>
+          </div>
 
-          <div class="sheet-danger-zone">
+          <div slot="footer-content" class="sheet-danger-zone">
             <button class="sheet-item" @click="${this.applyMobileFilters}">
               <dt-icon icon="mdi:filter"></dt-icon>
               <span>${this.translations.apply_filters || 'Apply filters'}</span>
@@ -682,7 +682,6 @@ export class JourneysTable extends LitElement {
               <dt-icon icon="mdi:filter-remove"></dt-icon>
               <span>${this.translations.clear_filters || 'Clear filters'}</span>
             </button>
-          </div>
           </div>
         </dt-modal>
         <dt-modal 
@@ -827,7 +826,6 @@ export class JourneysTable extends LitElement {
 
         .filter-inputs {
           display: flex;
-          align-items: center;
           flex-wrap: wrap;
           gap: 1em;
           margin-top: 1em;
@@ -900,10 +898,17 @@ export class JourneysTable extends LitElement {
             margin-bottom: 6px;
           }
 
-          .field-journey_category, .field-stages, .field-journey_roles, .field-last_modified {
+          .field-journey_category, .field-stages, .field-journey_roles{
             margin-bottom: 6px;
             color: #5f6368;
             font-size: .8rem;
+          }
+
+          .field-last_modified {
+            margin-bottom: 6px;
+            color: #5f6368;
+            font-size: .8rem;
+            width: 100%;
           }
 
           .field-journey_category:not([data-empty="true"]) .cell-data {
@@ -933,13 +938,20 @@ export class JourneysTable extends LitElement {
           }
 
           .sheet-content {
-            min-width: min(80vw, 24rem);
+            display: flex;
+            flex-direction: column;
+            min-width: calc(100vw - 2rem);
             padding-block: 0.5rem;
+            max-height: 75dvh;
+            box-sizing: border-box;
+            overflow: hidden;
+          }
+          .filter-sheet .sheet-content {
+            max-height: calc(70dvh - 5rem);
           }
           .sheet-actions { padding: 0.5rem 0; }
           .sheet-danger-zone {
-            padding-top: 0.5rem;
-            border-top: 1px solid #ccc;
+            flex: 1 1 auto;
             display: flex;
             flex-direction: row;
           }
@@ -947,7 +959,6 @@ export class JourneysTable extends LitElement {
           .sheet-filter-actions {
             display: flex;
             padding: 8px 0 0;
-            border-top: 1px solid #e2e8f0;
             flex-direction: row;
           }
 
@@ -981,6 +992,12 @@ export class JourneysTable extends LitElement {
             color: #d93025;
           }
 
+          .scrollable-content {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+          }
+
           .filter-title {
             font-weight: bold;
           }
@@ -996,6 +1013,7 @@ export class JourneysTable extends LitElement {
             background-color: #ffffff;
             color: #3f729b;
             border: 1px solid #3f729b;
+            font-weight: bold;
           }
 
           .filter-button:hover {
@@ -1086,6 +1104,13 @@ export class JourneysTable extends LitElement {
 
           .chip-remove:hover {
             opacity: 0.7;
+          }
+
+          dt-modal::part(footer) {
+            position: sticky;
+            bottom: 0;
+            background: var(--dt-modal-background-color, #fff);
+            flex-direction: row-reverse;
           }
         }
       `,

@@ -226,7 +226,9 @@ class Dt_Journeys {
     public function scripts() {
         if ( get_query_var( 'dt_journeys_page' ) ) {
 
-            wp_enqueue_script( 'journeys_table', plugin_dir_url( __FILE__ ) . 'templates/journeys-table.js', [ 'jquery' ], '1.0', true );
+            wp_enqueue_style( 'journeys_table', plugin_dir_url( __FILE__ ) . 'templates/journeys-table.css', [], filemtime( dirname( __FILE__ ) . '/templates/journeys-table.css' ) );
+
+            wp_enqueue_script( 'journeys_table', plugin_dir_url( __FILE__ ) . 'templates/journeys-table.js', [ 'jquery' ], filemtime( dirname( __FILE__ ) . '/templates/journeys-table.js' ), true );
 
             $post_settings = DT_Posts::get_post_settings( 'journeys' );
             $journey_fields = isset( $post_settings['fields'] ) ? $post_settings['fields'] : [];
@@ -258,7 +260,7 @@ class Dt_Journeys {
                     'import_journey' => __( 'Import Preset', 'disciple_tools' ),
                     'no_journeys' => __( 'No Journeys created', 'disciple_tools' ),
                     'no_journeys_desc' => __( 'Build one from scratch or import a starter preset (Seeker Path, T4T, Zúme...)', 'disciple_tools' ),
-                    'delete_journey' => __( 'Delete Journey?', 'disciple_tools' ),
+                    'delete_journey' => __( 'Delete Journey', 'disciple_tools' ),
                     'delete_confirmation' => __( 'Are you sure you want to delete this journey? All of its stages will also be deleted.', 'disciple_tools' ),
                     'cancel' => __( 'Cancel', 'disciple_tools' ),
                     'delete' => __( 'Delete', 'disciple_tools' ),
@@ -266,13 +268,16 @@ class Dt_Journeys {
                     'open' => __( 'Open', 'disciple_tools' ),
                     'duplicate' => __( 'Duplicate', 'disciple_tools' ),
                     'filter_title' => __( 'Filter', 'disciple_tools' ),
-                    'sort_by' => __( 'SORT BY', 'disciple_tools' ),
+                    'sort_by' => __( 'Sort by', 'disciple_tools' ),
                     'category' => __( 'Category', 'disciple_tools' ),
                     'roles' => __( 'Roles', 'disciple_tools' ),
                     'apply_filters' => __( 'Apply filters', 'disciple_tools' ),
                     'clear_filters' => __( 'Clear filters', 'disciple_tools' ),
-                    'sort_descending' => __( 'SORT DESCENDING', 'disciple_tools' ),
                     'active_filters' => __( 'Filters', 'disciple_tools' ),
+                    'stage'  => __( '%s stage', 'disciple_tools' ),
+                    'stages' => __( '%s stages', 'disciple_tools' ),
+                    'oldest_first' => __( 'Oldest first', 'disciple_tools' ),
+                    'newest_first' => __( 'Newest first', 'disciple_tools' ),
                 ],
                 'fields' => $journey_fields,
                 'rest_endpoint' => trailingslashit( rest_url( 'dt-journeys/v1/' ) ),
@@ -295,9 +300,9 @@ class Dt_Journeys {
                     'edit' => __( 'Edit Journey', 'disciple_tools' ),
                     'details' => __( 'Journey Details', 'disciple_tools' ),
                     'save' => __( 'Save Journey', 'disciple_tools' ),
-                    'delete_journey' => __( 'Delete Journey?', 'disciple_tools' ),
+                    'delete_journey' => __( 'Delete Journey', 'disciple_tools' ),
                     'delete_journey_confirmation' => __( 'Are you sure you want to delete this journey? All of its stages will also be deleted.', 'disciple_tools' ),
-                    'delete_stage' => __( 'Delete Stage?', 'disciple_tools' ),
+                    'delete_stage' => __( 'Delete Stage', 'disciple_tools' ),
                     'delete_stage_confirmation' => __( 'Are you sure you want to delete this stage? This action cannot be undone.', 'disciple_tools' ),
                 ],
                 'fields' => $journey_fields,
